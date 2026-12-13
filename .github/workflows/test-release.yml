@@ -1,0 +1,92 @@
+# Copyright (c) 2026 Blaine Bouvier
+# SPDX-License-Identifier: CPAL-1.0
+#
+# The contents of this file are subject to the Common Public Attribution License Version 1.0
+# (the "License"); you may not use this file except in compliance with the License. You may
+# obtain a copy of the License at https://opensource.org/license/CPAL-1.0. The License is
+# based on the Mozilla Public License Version 1.1 but Sections 14 and 15 have been added to
+# cover use of software over a computer network and provide for limited attribution for the
+# Original Developer. In addition, Exhibit A has been modified to be consistent with Exhibit
+# B.
+# Software distributed under the License is distributed on an "AS IS" basis, WITHOUT WARRANTY
+# OF ANY KIND, either express or implied. See the License for the specific language governing
+# rights and limitations under the License.
+# The Original Code is Riftfall.
+# The Original Developer is the Initial Developer.
+# The Initial Developer of the Original Code is Blaine Bouvier. All portions of the code
+# written by Blaine Bouvier are Copyright (c) 2026 Blaine Bouvier. All Rights Reserved.
+
+name: Test desktop release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published Riftfall release tag, e.g. v0.1.1
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            archive: Riftfall-Windows-x86_64.zip
+          - os: macos-15
+            archive: Riftfall-macOS-universal.zip
+          - os: macos-15-intel
+            archive: Riftfall-macOS-universal.zip
+          - os: ubuntu-latest
+            archive: Riftfall-Linux-x86_64.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 6
+    env:
+      ARCHIVE: ${{ matrix.archive }}
+    steps:
+      - name: Download published archive and checksums
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p "$ARCHIVE" -p SHA256SUMS
+
+      - name: Verify and launch on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 $env:ARCHIVE).Hash.ToLowerInvariant()
+          if ((Get-Content SHA256SUMS) -notcontains "$hash  $env:ARCHIVE") { throw "Checksum mismatch" }
+          Expand-Archive -LiteralPath $env:ARCHIVE -DestinationPath .
+          $log = Join-Path $env:RUNNER_TEMP "smoke.log"
+          $arguments = "--headless --log-file `"$log`" -- --verify --smoke"
+          $p = Start-Process -FilePath .\Riftfall\Riftfall.exe -ArgumentList $arguments -Wait -PassThru
+          Get-Content $log
+          if ($p.ExitCode -ne 0 -or !(Select-String -Path $log -Quiet -SimpleMatch -Pattern 'Riftfall smoke test passed.')) {
+            throw "Game launch failed"
+          }
+
+      - name: Verify and launch on macOS or Linux
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          awk -v name="$ARCHIVE" '$2 == name {print}' SHA256SUMS > selected.sha256
+          shasum -a 256 -c selected.sha256
+          unzip -q "$ARCHIVE"
+          if [[ "$RUNNER_OS" == macOS ]]; then
+            app=Riftfall/Riftfall.app
+            game="$app/Contents/MacOS/Riftfall"
+            uname -m
+            lipo "$game" -verify_arch arm64 x86_64
+            codesign --verify --deep --strict --verbose=2 "$app"
+          else
+            game=Riftfall/Riftfall.x86_64
+          fi
+          "$game" --headless --log-file "$PWD/smoke.log" -- --verify --smoke
+          grep -F 'Riftfall smoke test passed.' smoke.log

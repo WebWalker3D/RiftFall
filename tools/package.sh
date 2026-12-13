@@ -22,5 +22,14 @@ cd "$(dirname "$0")/.."
 mkdir -p build
 touch build/.gdignore
 godot --headless --import
-godot --headless --export-release Linux
-python3 tools/package_game.py
+case "${1:-linux}" in
+    linux) platforms=(Linux) ;;
+    windows) platforms=(Windows) ;;
+    macos) platforms=(macOS) ;;
+    all) platforms=(Linux Windows macOS) ;;
+    *) echo "Usage: $0 [linux|windows|macos|all]" >&2; exit 2 ;;
+esac
+for platform in "${platforms[@]}"; do
+    godot --headless --export-release "$platform"
+done
+python3 tools/package_game.py "${platforms[@]}"

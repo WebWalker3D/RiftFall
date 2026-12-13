@@ -1,7 +1,7 @@
 # Riftfall
 
 **Copyright © 2026 Blaine Bouvier**  
-**CPAL-1.0** · Single-player · Godot 4.6.2 · Linux x86-64
+**CPAL-1.0** · Single-player · Godot 4.6.2 · Windows · macOS · Linux
 
 Riftfall is an original first-person action game set on an industrial island under a burning eclipse. Drive through four districts, dodge hunters in the streets, or take on successive waves in the Crucible.
 
@@ -36,7 +36,19 @@ Riftfall is an original first-person action game set on an industrial island und
 
 ## Play
 
-In the Linux release, extract the whole archive and run `Riftfall.x86_64`. If your archive manager removed its executable permission, run `chmod +x Riftfall.x86_64` first. The binary includes the engine and game data. It uses Vulkan, keyboard and mouse. The graphics menu offers Low, High and Ultra. High is the default. Try Low on integrated graphics, especially at larger resolutions.
+Download the archive for your computer, extract the whole ZIP and open the game inside the Riftfall folder. The release builds include the engine, game data and editable source.
+
+| Platform | Download | Open |
+| --- | --- | --- |
+| Windows x64 | [Windows ZIP](https://github.com/WebWalker3D/RiftFall/releases/latest/download/Riftfall-Windows-x86_64.zip) | `Riftfall.exe` |
+| macOS on Apple Silicon or Intel | [Universal Mac ZIP](https://github.com/WebWalker3D/RiftFall/releases/latest/download/Riftfall-macOS-universal.zip) | `Riftfall.app` |
+| Linux x86-64 | [Linux ZIP](https://github.com/WebWalker3D/RiftFall/releases/latest/download/Riftfall-Linux-x86_64.zip) | `Riftfall.x86_64` |
+
+The Windows executable is unsigned. The macOS app is ad hoc signed and has no Apple notarization. Either platform may display a warning on first launch. [Release notes and SHA-256 checksums](https://github.com/WebWalker3D/RiftFall/releases/latest) are available on GitHub.
+
+Use a keyboard and mouse. High graphics quality is the default. Try Low on integrated graphics, especially at larger resolutions. If your Linux archive manager removed the executable permission, run `chmod +x Riftfall.x86_64` in the extracted folder.
+
+### Run from source
 
 In the editable project, open `project.godot` with Godot 4.6.2 and press F5. To launch from a fresh source directory in a terminal, run these commands.
 
@@ -95,7 +107,8 @@ The release archive includes the editable project under `source/`. The initial s
 
 * `./tools/test.sh` runs street and pad clearance, driving, 33 hunter scenarios, arena combat, simultaneous keyboard and mouse input, and Freemode integration tests. The tests use a temporary profile. Mission tests move the player between locations and shorten some timers.
 * `godot --audio-driver Dummy --fixed-fps 60 --script tools/capture.gd -- --verify` renders screenshots under `/tmp/rift-*.png` on a graphical desktop.
-* `./tools/package.sh` builds the standalone Linux executable and both ZIP archives under `build/`. It requires Python 3, Godot 4.6.2 and the matching Linux release export template.
+* `./tools/package.sh all` exports all three platforms, a source ZIP and `SHA256SUMS` into `build/`. Use `windows`, `macos` or `linux` for a single target. With no argument the script builds Linux. It requires Bash, Python 3, Godot 4.6.2 and the matching official export templates. You can also select the Windows, macOS or Linux preset in Godot’s Export dialog.
+* The **Test desktop release** workflow launches both game modes without graphics on Windows, Apple Silicon, Intel Mac and Linux runners. Run it manually from GitHub Actions with the published version tag.
 * `./build/Riftfall.x86_64 -- --verify --smoke` runs a temporary startup check through the title, driving and arena scenes, then exits.
 * Art prompts and generation details are in [ART.md](ART.md). All assets needed to play are included. Regenerating the music or city signs is optional. The audio generator uses Python, NumPy and FFmpeg. The sign generator uses Pillow and the included fonts.
 
