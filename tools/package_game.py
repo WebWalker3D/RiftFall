@@ -27,7 +27,7 @@ target = root / "build"
 release = target / "Riftfall-Linux-x86_64.zip"
 src_archive = target / "Riftfall-source.zip"
 src = []
-for part in ("actors","art","audio","fonts","stage","traffic","ui","world","tools","notices"):
+for part in ("actors","art","audio","docs/screenshots","fonts","stage","traffic","ui","world","tools","notices"):
     for f in sorted((root / part).rglob("*")):
         if f.is_file() and "__pycache__" not in f.parts and not f.name.endswith(".tmp"):
             src.append(f.relative_to(root))
@@ -41,7 +41,8 @@ with ZipFile(release, "w", ZIP_DEFLATED, compresslevel=6) as z, \
     for f in src:
         z.write(root / f, "Riftfall/source/" + f.as_posix())
         bundle.write(root / f, "Riftfall/" + f.as_posix())
-        if f.name in {"README.md","NOTICE.txt","LICENSE","Riftfall-touchpad.sh"} or f.suffix == ".txt":
+        # Both the release root and the source folder have a standalone README.
+        if f.name in {"README.md","ART.md","NOTICE.txt","LICENSE","Riftfall-touchpad.sh"} or f.suffix in {".txt", ".webp"}:
             z.write(root / f, "Riftfall/" + f.as_posix())
             (target / f).parent.mkdir(exist_ok=True, parents=True)
             shutil.copy(root / f, target / f)

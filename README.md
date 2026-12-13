@@ -5,6 +5,35 @@
 
 Riftfall is an original first-person action game set on an industrial island under a burning eclipse. Drive through four districts, dodge hunters in the streets, or take on successive waves in the Crucible.
 
+[Play](#play) · [Screenshots](#screenshots) · [Controls](#controls) · [Development](#development)
+
+![Riftfall title screen overlooking the city under a solar eclipse](docs/screenshots/title.webp)
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%">
+      <a href="docs/screenshots/port-zero.webp"><img src="docs/screenshots/port-zero.webp" alt="Three hunters close in on the player at a neon-lit intersection in Port Zero"></a>
+      <strong>Freemode</strong> · Hunters in Port Zero
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/vesper-gt.webp"><img src="docs/screenshots/vesper-gt.webp" alt="The Vesper GT boosts past traffic at 185 km/h on the wet streets of Foundry"></a>
+      <strong>Driving</strong> · Vesper GT in Foundry
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <a href="docs/screenshots/city-map.webp"><img src="docs/screenshots/city-map.webp" alt="City map with four districts, contract rewards and a cyan route to Rift Hunt"></a>
+      <strong>City map</strong> · Route to Rift Hunt
+    </td>
+    <td width="50%">
+      <a href="docs/screenshots/crucible.webp"><img src="docs/screenshots/crucible.webp" alt="A charging hound, a champion and hovering sentinels attack in the two-level arena"></a>
+      <strong>Arena</strong> · Wave two in the Crucible
+    </td>
+  </tr>
+</table>
+
 ## Play
 
 In the Linux release, extract the whole archive and run `Riftfall.x86_64`. If your archive manager removed its executable permission, run `chmod +x Riftfall.x86_64` first. The binary includes the engine and game data. It uses Vulkan, keyboard and mouse. The graphics menu offers Low, High and Ultra. High is the default. Try Low on integrated graphics, especially at larger resolutions.
