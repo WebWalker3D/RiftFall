@@ -31,7 +31,7 @@ for part in ("actors","art","audio","fonts","stage","traffic","ui","world","tool
     for f in sorted((root / part).rglob("*")):
         if f.is_file() and "__pycache__" not in f.parts and not f.name.endswith(".tmp"):
             src.append(f.relative_to(root))
-for f in (".gitignore","ART.md","LICENSE","NOTICE.txt","README.md","project.godot",
+for f in (".gitignore","ART.md","LICENSE","NOTICE.txt","README.md","Riftfall-touchpad.sh","project.godot",
           "export_presets.cfg","main.tscn","main.gd","main.gd.uid","game.gd","game.gd.uid"):
     src.append(Path(f))
 
@@ -41,10 +41,10 @@ with ZipFile(release, "w", ZIP_DEFLATED, compresslevel=6) as z, \
     for f in src:
         z.write(root / f, "Riftfall/source/" + f.as_posix())
         bundle.write(root / f, "Riftfall/" + f.as_posix())
-        if f.name in {"README.md","NOTICE.txt","LICENSE"} or f.suffix == ".txt":
+        if f.name in {"README.md","NOTICE.txt","LICENSE","Riftfall-touchpad.sh"} or f.suffix == ".txt":
             z.write(root / f, "Riftfall/" + f.as_posix())
             (target / f).parent.mkdir(exist_ok=True, parents=True)
-            shutil.copyfile(root / f, target / f)
+            shutil.copy(root / f, target / f)
 with (target / "SHA256SUMS").open("w") as manifest:
-    for f in [target / "Riftfall.x86_64", release, src_archive]:
+    for f in [target / "Riftfall.x86_64", target / "Riftfall-touchpad.sh", release, src_archive]:
         print(sha256(f.read_bytes()).hexdigest(), " " + f.name, file=manifest)

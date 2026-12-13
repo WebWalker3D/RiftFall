@@ -91,14 +91,17 @@ func clear_inputs():
 	want_cast = false
 
 
-func _input(event):
-	if game.driving() or Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+func look(offset: Vector2) -> void:
+	rotate_y(-offset.x)
+	camera.rotation.x = clampf(camera.rotation.x - offset.y, -1.45, 1.45)
+	hand.drift = (hand.drift + offset * .12).limit_length(.045)
+
+
+func _input(event: InputEvent):
+	# The session is paused for menus and focus loss. Pointer capture is
+	# independent of key presses and releases, including during transitions.
+	if game.driving():
 		return
-	if event is InputEventMouseMotion:
-		var offset: Vector2 = event.screen_relative * game.app.prefs.sensitivity * .00025
-		rotate_y(-offset.x)
-		camera.rotation.x = clampf(camera.rotation.x - offset.y, -1.45, 1.45)
-		hand.drift = (hand.drift + offset * .12).limit_length(.045)
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode:
 			KEY_SPACE:

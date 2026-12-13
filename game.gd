@@ -72,6 +72,7 @@ var gate: MeshInstance3D
 var trails := []
 var trigger_car := false
 var trigger_job := false
+var pending_look := Vector2.ZERO
 
 
 func start(controller, is_arena: bool):
@@ -119,7 +120,19 @@ func sfx(id: String, volume := 0.0):
 	app.sound(id, volume)
 
 
-func _input(event):
+func clear_controls():
+	pending_look = Vector2.ZERO
+	trigger_car = false
+	trigger_job = false
+	player.clear_inputs()
+	player.held = false
+
+
+func _input(event: InputEvent):
+	# Keep bursts of mouse reports cheap. Keys and buttons never have to wait
+	# for the last motion event, and camera transforms happen once per tick.
+	if event is InputEventMouseMotion:
+		pending_look += event.screen_relative if event.screen_relative != Vector2.ZERO else event.relative
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.physical_keycode == KEY_E:
 			trigger_car = true
@@ -160,6 +173,15 @@ func raise_heat(points: float):
 
 
 func _physics_process(dt):
+	# The session ticks before the player and traffic. Both movement controllers
+	# poll held keys every tick, even if the mouse is stationary or very busy.
+	if pending_look != Vector2.ZERO:
+		var offset: Vector2 = pending_look * app.prefs.sensitivity * .00025
+		pending_look = Vector2.ZERO
+		if driving():
+			traffic.look(offset)
+		else:
+			player.look(offset)
 	time += dt
 	alert_time -= dt
 	fury = maxf(fury - dt, 0)

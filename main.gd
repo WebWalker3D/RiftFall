@@ -148,10 +148,7 @@ func menu(new_state: String):
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if state == "play" else Input.MOUSE_MODE_VISIBLE
 	ui.reset()
 	if game:
-		game.player.clear_inputs()
-		game.player.held = false
-		game.trigger_car = false
-		game.trigger_job = false
+		game.clear_controls()
 	if state == "title":
 		if game:
 			game.queue_free()

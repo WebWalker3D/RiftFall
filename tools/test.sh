@@ -24,4 +24,5 @@ godot --headless --fixed-fps 60 --script world/check_access.gd
 godot --headless --fixed-fps 60 --script traffic/tests/drive.gd
 godot --headless --fixed-fps 60 --script tools/test_hunters.gd
 godot --headless --fixed-fps 60 --script tools/test_arena.gd -- --verify
+godot --headless --fixed-fps 60 --script tools/test_input.gd -- --verify
 godot --headless --fixed-fps 60 --script tools/test_city.gd -- --verify

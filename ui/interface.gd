@@ -349,7 +349,7 @@ func title():
 		true
 	)
 	txt("© 2026 Blaine Bouvier", 110, 854, 18, GREY, false, 0, true)
-	txt("V 0.1.0", 1490, 854, 17, GREY, false, 2, true)
+	txt("V " + str(ProjectSettings.get_setting("application/config/version")), 1490, 854, 17, GREY, false, 2, true)
 
 
 func icon(p: Vector2, i: int, c: Color):

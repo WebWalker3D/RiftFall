@@ -383,11 +383,10 @@ func reset() -> void:
 	current = null
 
 
-func _input(event: InputEvent) -> void:
-	if driving and event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		_orbit = wrapf(_orbit - event.relative.x * .003, -PI, PI)
-		_pitch = clampf(_pitch + event.relative.y * .002, .029, .95)
-		_look_timer = 1.55
+func look(offset: Vector2) -> void:
+	_orbit = wrapf(_orbit - offset.x * 1.5, -PI, PI)
+	_pitch = clampf(_pitch + offset.y, .029, .95)
+	_look_timer = 1.55
 
 
 func _boom_length(focus: Vector3, arm: Vector3, length: float) -> float:

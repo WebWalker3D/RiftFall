@@ -16,6 +16,14 @@ godot --headless --import
 godot
 ```
 
+### Mouse and touchpad
+
+Hold any combination of movement keys while looking, firing, jumping or dashing. While driving, use the mouse to orbit the car as you steer and accelerate. Mouse sensitivity applies in both views.
+
+On GNOME laptops, **Disable While Typing** can suppress touchpad motion before it reaches the game. For simultaneous touchpad and keyboard play, run `./Riftfall-touchpad.sh` from the extracted Linux archive. The optional launcher temporarily turns that preference off across the desktop while Riftfall runs. It restores the previous setting on exit, including after a game crash. The regular executable leaves desktop settings alone.
+
+If the launcher itself is forcibly killed or power is lost, GNOME may keep the temporary setting. To re-enable suppression, run `gsettings set org.gnome.desktop.peripherals.touchpad disable-while-typing true`.
+
 ### Freemode
 
 Walk toward the red Vesper GT on your right and press **E**. Drive straight north to the first orange marker and press **F** to start Night Run. Press **M** to view the island, select a contract or mark a destination. Right-click to clear a waypoint. Follow the cyan route on the minimap. The arrow points where you're facing, and north stays at the top.
@@ -56,7 +64,7 @@ Cash, completed job count, best arena score and settings persist in `user://rift
 
 The release archive includes the editable project under `source/`. The initial session and menus live in `main.gd` and `ui/interface.gd`. The shared simulation is in `game.gd`. The directories `stage/`, `world/`, `actors/` and `traffic/` contain the player and arena, city, hunter logic and vehicles. Geometry is generated at runtime.
 
-* `./tools/test.sh` runs street and pad clearance, driving, 33 hunter scenarios, arena combat and Freemode integration tests. The tests use a temporary profile. Mission tests move the player between locations and shorten some timers.
+* `./tools/test.sh` runs street and pad clearance, driving, 33 hunter scenarios, arena combat, simultaneous keyboard and mouse input, and Freemode integration tests. The tests use a temporary profile. Mission tests move the player between locations and shorten some timers.
 * `godot --audio-driver Dummy --fixed-fps 60 --script tools/capture.gd -- --verify` renders screenshots under `/tmp/rift-*.png` on a graphical desktop.
 * `./tools/package.sh` builds the standalone Linux executable and both ZIP archives under `build/`. It requires Python 3, Godot 4.6.2 and the matching Linux release export template.
 * `./build/Riftfall.x86_64 -- --verify --smoke` runs a temporary startup check through the title, driving and arena scenes, then exits.
