@@ -1,0 +1,16 @@
+RIFTFALL
+Copyright (c) 2026 Blaine Bouvier
+
+The source code for this game is available under the Common Public Attribution
+License Version 1.0 (CPAL-1.0). The complete editable Godot project accompanies
+the executable in the source directory of the distribution. The license and
+attribution terms are in LICENSE. The Exhibit A notice in LICENSE applies to
+the project files whose formats cannot contain a notice.
+
+Third-party components retain their respective licenses.
+
+Godot Engine 4.6.2, https://godotengine.org
+See notices/GODOT_LICENSE.txt and notices/GODOT_COPYRIGHT.txt.
+
+Barlow Condensed Bold and Chakra Petch SemiBold are distributed under the
+SIL Open Font License 1.1. Both notices are provided in the fonts directory.

@@ -1,0 +1,67 @@
+# Riftfall
+
+**Copyright © 2026 Blaine Bouvier**  
+**CPAL-1.0** · Single-player · Godot 4.6.2 · Linux x86-64
+
+Riftfall is an original first-person action game set on an industrial island under a burning eclipse. Drive through four districts, dodge hunters in the streets, or take on successive waves in the Crucible.
+
+## Play
+
+In the Linux release, extract the whole archive and run `Riftfall.x86_64`. If your archive manager removed its executable permission, run `chmod +x Riftfall.x86_64` first. The binary includes the engine and game data. It uses Vulkan, keyboard and mouse. The graphics menu offers Low, High and Ultra. High is the default. Try Low on integrated graphics, especially at larger resolutions.
+
+In the editable project, open `project.godot` with Godot 4.6.2 and press F5. To launch from a fresh source directory in a terminal, run these commands.
+
+```sh
+godot --headless --import
+godot
+```
+
+### Freemode
+
+Walk toward the red Vesper GT on your right and press **E**. Drive straight north to the first orange marker and press **F** to start Night Run. Press **M** to view the island, select a contract or mark a destination. Right-click to clear a waypoint. Follow the cyan route on the minimap. The arrow points where you're facing, and north stays at the top.
+
+| Contract | Goal | Reward |
+| --- | --- | ---: |
+| Night Run | Pass six checkpoints in a vehicle within 65 seconds | $1,400 |
+| Rift Hunt | Destroy eight hunters within 90 seconds | $1,800 |
+| Blackout | Survive 35 seconds at maximum heat | $1,600 |
+| Hot Cargo | Reach the northwest delivery point in a vehicle within 45 seconds | $1,200 |
+
+Taking vehicles, firing in public, damaging traffic or hitting courier robots raises heat. A higher heat level draws more hunters. Keep moving and avoid new incidents to cool down. Green plus signs mark refit stations, where $500 restores health and shield and tops up both limited energy reserves. The city is 440 meters on each side, with 14 main streets, skywalks, 50 jump pads and a waterfront boundary. Buildings are exterior scenery. Cars use arcade handling.
+
+### Arena
+
+Survive increasingly large waves in a two-level arena. Use the cyan pads to reach the catwalks. Chain eliminations within 3.5 seconds to increase your multiplier, up to 5×. Every fifth consecutive elimination activates six seconds of Overdrive with 75% extra damage. A dash briefly blocks incoming damage. Watch for the flash as a hunter prepares to charge or release plasma.
+
+Green crosses restore health, orange bars restore shield, and purple bars supply energy. Defeated hunters can leave short-lived pickups. Persistent supply points regenerate. The Pulse is always available.
+
+### Controls
+
+| Input | On foot | In a vehicle |
+| --- | --- | --- |
+| W A S D | Move and strafe | Accelerate, steer and reverse |
+| Mouse | Look and aim | Orbit chase camera |
+| Left mouse | Fire, hold to repeat | |
+| 1 / 2 / 3 or wheel | Pulse / Scatter / Lance | |
+| Space | Jump, press again in the air to double jump | Handbrake |
+| Shift | Dash, also available on right mouse | Boost while accelerating |
+| E | Enter a nearby vehicle | Exit |
+| F | Start or cancel a job, or pay for a refit | Same |
+| M | Freemode city map | Same |
+| Esc / F11 | Pause or go back / Toggle fullscreen | Same |
+
+Cash, completed job count, best arena score and settings persist in `user://riftfall.cfg`. On a standard Linux install the file is under `~/.local/share/godot/app_userdata/Riftfall/`. Positions, active contracts and waves reset when you leave a session.
+
+## Development
+
+The release archive includes the editable project under `source/`. The initial session and menus live in `main.gd` and `ui/interface.gd`. The shared simulation is in `game.gd`. The directories `stage/`, `world/`, `actors/` and `traffic/` contain the player and arena, city, hunter logic and vehicles. Geometry is generated at runtime.
+
+* `./tools/test.sh` runs street and pad clearance, driving, 33 hunter scenarios, arena combat and Freemode integration tests. The tests use a temporary profile. Mission tests move the player between locations and shorten some timers.
+* `godot --audio-driver Dummy --fixed-fps 60 --script tools/capture.gd -- --verify` renders screenshots under `/tmp/rift-*.png` on a graphical desktop.
+* `./tools/package.sh` builds the standalone Linux executable and both ZIP archives under `build/`. It requires Python 3, Godot 4.6.2 and the matching Linux release export template.
+* `./build/Riftfall.x86_64 -- --verify --smoke` runs a temporary startup check through the title, driving and arena scenes, then exits.
+* Art prompts and generation details are in [ART.md](ART.md). All assets needed to play are included. Regenerating the music or city signs is optional. The audio generator uses Python, NumPy and FFmpeg. The sign generator uses Pillow and the included fonts.
+
+## License
+
+Riftfall's original source and game assets are available under the Common Public Attribution License 1.0. See [LICENSE](LICENSE) for the full terms and the attribution notice in Exhibit B. The game displays Blaine Bouvier's copyright notice at launch. See [NOTICE.txt](NOTICE.txt) for the separate Godot and font notices. No external account or server is required.
