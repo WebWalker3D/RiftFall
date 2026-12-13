@@ -23,7 +23,7 @@ signal crash(amount: float)
 
 const Coachwork = preload("res://traffic/coachwork.gd")
 const PAINT := [
-	Color("e93913"), Color("e2ddcb"), Color("197799"), Color("c58d27"), Color("60556f"), Color("667689")
+	Color("e90a22"), Color("e2ddcb"), Color("197799"), Color("c58d27"), Color("60556f"), Color("667689")
 ]
 const COATS := [Color("e4a739"), Color("3693a1"), Color("ca4829"), Color("8d8198")]
 
@@ -40,6 +40,7 @@ class Vehicle:
 	var blocked := 0.0
 	var alarm := 0.0
 	var wheel_angle := 0.0
+	var lights := Vector3.ZERO
 	var nitro := 1.0
 	var lamps: MeshInstance3D
 	var road: Curve3D
@@ -56,6 +57,8 @@ class Vehicle:
 class Courier:
 	extends CharacterBody3D
 	var legs: Array[MeshInstance3D] = []
+	var arms: Array[MeshInstance3D] = []
+	var torso: MeshInstance3D
 	var anchor: Vector3
 	var pace: float
 	var heading: Vector3
@@ -87,6 +90,7 @@ var _chase: Camera3D
 var _beams: SpotLight3D
 var _burn: OmniLight3D
 var _jets: Array[CPUParticles3D] = []
+var _sprays: Array[CPUParticles3D] = []
 var _sparks: CPUParticles3D
 var _boom := SphereShape3D.new()
 var _player_layer: int
@@ -104,6 +108,7 @@ var _shake := 0.0
 var _elapsed := 0.0
 var _impact_timer := 0.0
 var _road_glow := PlaneMesh.new()
+var _braking := false
 
 
 func build(player: CharacterBody3D, camera: Camera3D) -> void:
@@ -116,6 +121,7 @@ func build(player: CharacterBody3D, camera: Camera3D) -> void:
 	_burn = OmniLight3D.new()
 	_boom.radius = .16
 	for side: int in [-1, 1]:
+		_sprays.append(_mist(side))
 		for pipe in 2:
 			var jet := _particles(Color("65eaff"), .136, 14)
 			jet.local_coords = true
@@ -153,15 +159,20 @@ func build(player: CharacterBody3D, camera: Camera3D) -> void:
 	material.shader.code = """
 shader_type spatial;
 render_mode unshaded, depth_draw_never;
+instance uniform vec3 signals = vec3(0.);
 void fragment(){
 	vec2 p = vec2(abs(UV.x - .5),UV.y-.5);
 	float ao = (1.-smoothstep(.19,.35,p.x))*(1.-smoothstep(.185,.285,abs(p.y)));
 	float side = exp(-40.*abs(p.x-.25))*(1.-smoothstep(.03,.17,abs(p.y)));
-	float beam = exp(-36.*abs(p.x-.16));
-	float rear = beam * exp(-21.*abs(p.y-.24));
-	float head = beam * exp(-9.*abs(p.y+.26));
-	ALBEDO = vec3(.01,.42,.58)*side + vec3(2.9,.063,.03)*rear + vec3(.68,1.33,1.66)*head;
-	ALPHA = clamp(.84*ao+.75*rear+.34*head+.34*side,0.,.92);
+	float beam = exp(-21.*abs(p.x-.157));
+	float rear = beam * exp(-12.*abs(p.y-.257));
+	float head = beam * exp(-6.*abs(p.y+.295));
+	float edge = 1.-smoothstep(.37,.495,abs(p.y));
+	float gleam = 1.-smoothstep(.01,.09,abs(p.x-.17));
+	vec3 tail = mix(vec3(3.7,.089,.038),vec3(1.9,1.42,1.57),signals.y);
+	tail *= 1.+1.25*signals.x+1.7*signals.z;
+	ALBEDO = vec3(.01,.64,.89)*side + tail*rear + vec3(.64,1.52,2.01)*head;
+	ALPHA = clamp(.89*ao+(.53+.37*gleam)*rear+.47*head+.37*side,0.,.96)*edge;
 }
 """
 	_road_glow.material = material
@@ -188,6 +199,39 @@ void fragment(){
 				_courier(Vector3(offset + _rng.randf_range(-78, 78), 0, edge), Vector3.RIGHT * side)
 	_courier(Vector3(-7.21, 0, 5), Vector3.FORWARD)
 	_courier(Vector3(7.21, 0, -15), Vector3.BACK)
+
+
+# World-space droplets pass through the tail lights and drift over the
+# wet road. Only the occupied vehicle emits spray.
+func _mist(side: int) -> CPUParticles3D:
+	var spray := CPUParticles3D.new()
+	spray.emitting = false
+	spray.amount = 29
+	spray.lifetime = .37
+	spray.local_coords = false
+	spray.direction = Vector3(.24 * side, .23, .61)
+	spray.spread = 25.
+	spray.initial_velocity_min = 2.6
+	spray.initial_velocity_max = 5.6
+	spray.gravity = Vector3.DOWN * 5.
+	spray.randomness = .45
+	spray.scale_amount_min = .34
+	spray.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var quad := QuadMesh.new()
+	quad.size = Vector2(.74, .36)
+	var mist := ShaderMaterial.new()
+	mist.shader = preload("res://traffic/mist.gdshader")
+	quad.material = mist
+	spray.mesh = quad
+	var gradient := Gradient.new()
+	gradient.colors = PackedColorArray([Color(1., .127, .042, .48), Color(.23, .43, .62, 0.)])
+	spray.color_ramp = gradient
+	var size := Curve.new()
+	size.add_point(Vector2(0, .18))
+	size.add_point(Vector2(1, 1))
+	spray.scale_amount_curve = size
+	add_child(spray)
+	return spray
 
 
 func _particles(color: Color, duration: float, count: int) -> CPUParticles3D:
@@ -261,11 +305,13 @@ func _car(at: Vector3, facing: Vector3, paint: int, tall: bool, automatic: bool)
 	hull.size = Vector3(2.182, 1.58 if tall else 1.178, 4.652)
 	_collider(car, hull, hull.size.y * .5 + .16, 8)
 	car.collision_mask = 1 | 2 | 4 | 8 | 16
-	car.coach = _mesh(car, _models.body(tall, PAINT[paint]), Vector3.ZERO, 167)
+	car.coach = _mesh(car, _models.body(tall), Vector3.ZERO, 167)
+	var enamel: Color = PAINT[paint].srgb_to_linear()
+	car.coach.set_instance_shader_parameter(&"enamel", Vector3(enamel.r, enamel.g, enamel.b))
 	for z in [-1.48, 1.48]:
 		for x in [-.94, .94]:
 			var wheel := _mesh(car, _models.wheel(), Vector3(x, .378, z), 94)
-			wheel.rotation.y = PI / 2
+			wheel.rotation.y = PI / 2 if x > 0 else -PI / 2
 			wheel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			car.wheels.append(wheel)
 	car.lamps = _mesh(car, _road_glow, Vector3(0, .032, 0), 75)
@@ -285,11 +331,15 @@ func _courier(at: Vector3, heading: Vector3) -> void:
 	hull.height = 1.62
 	_collider(bot, hull, .855, 16)
 	bot.collision_mask = 1 | 2 | 4 | 8
-	_mesh(bot, _models.courier(COATS[_rng.randi() % 4]), Vector3.ZERO, 90)
+	var coat: Color = COATS[_rng.randi() % 4]
+	bot.torso = _mesh(bot, _models.courier(coat), Vector3.ZERO, 90)
 	for side: int in [-1, 1]:
 		var leg := _mesh(bot, _models.leg(), Vector3(side * .111, .752, 0), 80)
 		leg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		bot.legs.append(leg)
+		var arm := _mesh(bot.torso, _models.arm(coat), Vector3(side * .275, 1.262, 0), 80)
+		arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		bot.arms.append(arm)
 
 
 func _closest() -> Vehicle:
@@ -374,6 +424,8 @@ func reset() -> void:
 	_burn.visible = false
 	for jet in _jets:
 		jet.emitting = false
+	for spray in _sprays:
+		spray.emitting = false
 	driving = false
 	current.remove_from_group("occupied")
 	boosting = false
@@ -426,14 +478,22 @@ func _update_view(dt: float) -> void:
 	)
 	for jet in _jets:
 		jet.emitting = boosting
+	for i in _sprays.size():
+		var spray := _sprays[i]
+		var side := -1. if i == 0 else 1.
+		spray.global_transform = (
+			current.global_transform * Transform3D(Basis.IDENTITY, Vector3(.977 * side, .11, 1.689))
+		)
+		spray.emitting = current.speed > 7.
+		spray.scale_amount_max = clampf(.44 + speed * .019, .69, 1.46)
 	_burn.visible = boosting
 	_burn.global_position = current.global_transform * Vector3(0, .58, 2.56)
 
 
 func _spin(car: Vehicle, dt: float, steer := 0.0) -> void:
 	car.wheel_angle = wrapf(car.wheel_angle - car.speed * dt / .378, -PI, PI)
-	var turn := Basis(Vector3.UP, PI / 2)
 	for i in 4:
+		var turn := Basis(Vector3.UP, PI / 2 if i % 2 else -PI / 2)
 		if i == 2:
 			steer = 0.0
 		car.wheels[i].basis = Basis(Vector3.UP, steer * .47) * Basis(Vector3.RIGHT, car.wheel_angle) * turn
@@ -443,6 +503,7 @@ func _drive(dt: float) -> void:
 	var throttle := float(Input.is_physical_key_pressed(KEY_W)) - float(Input.is_physical_key_pressed(KEY_S))
 	var turn := float(Input.is_physical_key_pressed(KEY_A)) - float(Input.is_physical_key_pressed(KEY_D))
 	var brake := Input.is_physical_key_pressed(KEY_SPACE)
+	_braking = brake or current.speed * throttle < 0.
 	boosting = (
 		throttle > 0.0
 		and Input.is_physical_key_pressed(KEY_SHIFT)
@@ -623,6 +684,23 @@ func _walk(bot: Courier, dt: float) -> void:
 	bot.step += dt * speed * 4.66
 	bot.legs[0].rotation.x = sin(bot.step) * .449
 	bot.legs[1].rotation.x = -bot.legs[0].rotation.x
+	bot.torso.position.y = .017 * cos(2. * bot.step)
+	bot.torso.rotation.y = .104 * sin(bot.step)
+	bot.torso.rotation.x = -.106 if bot.panic > 0 else -.021
+	bot.arms[0].rotation.x = -bot.legs[0].rotation.x * (.98 if bot.panic > 0 else .617)
+	bot.arms[1].rotation.x = -bot.arms[0].rotation.x
+
+
+func _lights(car: Vehicle, previous_speed: float) -> void:
+	var braking := (
+		_braking if current == car else previous_speed > car.speed or (car.automatic and car.speed < .12)
+	)
+	var alarm := car.alarm > 0. and fmod(car.alarm, .42) < .21
+	var state := Vector3(float(braking), float(car.speed < -.15), float(alarm))
+	if state != car.lights:
+		car.lights = state
+		car.coach.set_instance_shader_parameter(&"signals", state)
+		car.lamps.set_instance_shader_parameter(&"signals", state)
 
 
 func _physics_process(dt: float) -> void:
@@ -634,7 +712,9 @@ func _physics_process(dt: float) -> void:
 		_drive(dt)
 	for car in cars:
 		car.alarm -= dt
+		var previous_speed := car.speed
 		if car.automatic:
 			_autopilot(car, dt)
+		_lights(car, previous_speed)
 	for bot in couriers:
 		_walk(bot, dt)

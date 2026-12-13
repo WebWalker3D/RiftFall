@@ -19,7 +19,22 @@
 shader_type spatial;
 
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
+uniform sampler2D asphalt : repeat_enable, filter_linear_mipmap_anisotropic;
 varying vec3 pos;
+
+// A stratified grid gives each drop a different position and impact time.
+// The two concentric wave fronts only perturb standing water.
+vec2 impact(vec2 p) {
+	vec3 r = fract(floor(p).xyx*vec3(.1031,.1030,.0973));
+	r += dot(r,r.yzx+33.33);
+	r = fract((r.xxy+r.yzz)*r.zyx);
+	float age = fract(TIME*1.84+r.z);
+	vec2 delta = fract(p)-.25-r.xy*.5;
+	float d = length(delta);
+	float edge = (d-.235*age)*41.;
+	float ridge = sin(edge*2.47)*(1.-smoothstep(.1,2.64,abs(edge)));
+	return delta*ridge*(1.-age)*smoothstep(.0,.16,age);
+}
 
 void vertex() {
 	pos = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
@@ -41,7 +56,12 @@ void fragment() {
 	float ripple = texture(grain,p*vec2(1.38,.53)+vec2(.012,.02)*TIME).r;
 	float noise = d*.48+rock*.25+grainy*.17+flecks*.1;
 	float puddle = 1.-smoothstep(.406,.58,noise);
-	vec3 tar = vec3(.072,.092,.122)*(noise*1.2-.08+flecks*.8)*(1.-puddle*.46);
+	vec3 aggregate = texture(asphalt,p*.267+vec2(.018,-.035)*rock).rgb;
+	vec3 grit = texture(asphalt,vec2(p.y,-p.x)*.688).rgb;
+	float stone = dot(aggregate*.7+grit*.3,vec3(.81,1.59,.60));
+	vec3 tar = aggregate*vec3(.168,.233,.302)*(.32+stone*.43)*(noise+.53);
+	tar *= 1.-puddle*.6;
+	float lane_wear = 0.;
 	vec3 lines = vec3(0.);
 	if (x<7.56) {
 		// Double center lines, worn stop lines, crosswalk and recessed drainage.
@@ -62,10 +82,12 @@ void fragment() {
 		float arrow = step(align,.15)*step(-19.,t)*step(t,-17.19);
 		arrow += step(-17.31,t)*step(t,-15.8)*step(align,(-15.8-t)*.6);
 		lines += vec3(.58,.61,.68)*min(arrow,1.);
-		lines *= paint*smoothstep(.19,.39,grainy*.36+flecks*.64);
+		lines *= paint*smoothstep(.25,.57,grainy*.36+flecks*.64);
+		lines *= .08+.68*smoothstep(.36,1.14,stone);
 		// Vehicle tracks, patched seams and storm drain ironwork
 		float pair = abs(abs(x-1.75)-.75);
-		tar *= .75+.25*smoothstep(.12,.3,pair+.055*(grainy-.5));
+		lane_wear = 1.-smoothstep(.09,.196,pair+.083*(grainy-.5));
+		tar *= 1.-.35*lane_wear;
 		float patch = abs(fract((run+d*.094+grainy*.038)*.0833)-.5);
 		tar *= .56+.44*smoothstep(.001,.005,patch);
 		vec2 hole = vec2(x-5.78,mod(run,30.)-12.43);
@@ -101,12 +123,22 @@ void fragment() {
 	vec3 led = mix(vec3(.01,.55,.77),vec3(1.,.105,.014),step(.0,s));
 	vec3 glow = (led*panel*.61+lamps*vec3(.5,.49,.55)) * stretch;
 	glow += vec3(.7,.138,.037)*pow(max(0.,-ray.z),85.)*(1.-smoothstep(0.,.43,abs(ray.y)));
-	glow *= (.11+puddle*.98)*(flecks+.35)*(.11+smoothstep(.2,.92,1.-abs(ray.y)));
+	glow *= (.067+puddle*.84)*(flecks+.35)*(.11+smoothstep(.2,.92,1.-abs(ray.y)));
 	glow *= mix(.52,1.,smoothstep(.14,.45,rock));
 	glow *= 1.-smoothstep(7.7,10.6,x);
 	ALBEDO = tar+lines;
 	EMISSION = glow;
-	METALLIC = .28;
-	ROUGHNESS = .59-.44*puddle;
-	NORMAL_MAP = vec3(.5+(grainy-.5)*.21,.5+(flecks-.5)*.24+(ripple-.5)*.061,1.);
+	float wet = clamp(puddle+.18*lane_wear,.0,1.);
+	METALLIC = mix(.08,.28,wet);
+	ROUGHNESS = clamp(.54-.41*wet+(stone-1.)*.13,.105,.86);
+	float close = 1.-smoothstep(4.,15.,distance(pos,CAMERA_POSITION_WORLD));
+	vec2 rings = vec2(0.);
+	if (close>0.) {
+		rings = (impact(p*2.71)+impact(p.yx*1.9+.914).yx)*close;
+	}
+	vec2 detail = vec2(grainy-.5,flecks-.5)*.138+vec2(aggregate.r-grit.r,grit.g-.315)*.22;
+	vec2 agitation = vec2(grainy-.5,ripple-.5)*.074 + rings*.69;
+	NORMAL_MAP = vec3(.5+mix(detail,agitation,wet),1.);
+	CLEARCOAT = wet*.38;
+	CLEARCOAT_ROUGHNESS = .12;
 }

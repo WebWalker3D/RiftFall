@@ -26,3 +26,4 @@ godot --headless --fixed-fps 60 --script tools/test_hunters.gd
 godot --headless --fixed-fps 60 --script tools/test_arena.gd -- --verify
 godot --headless --fixed-fps 60 --script tools/test_input.gd -- --verify
 godot --headless --fixed-fps 60 --script tools/test_city.gd -- --verify
+godot --headless --fixed-fps 60 --script tools/test_visuals.gd -- --verify

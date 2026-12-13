@@ -20,6 +20,7 @@ extends Control
 const DISPLAY = preload("res://fonts/barlowcondensed-BarlowCondensed-Bold.ttf")
 const BODY = preload("res://fonts/chakrapetch-ChakraPetch-SemiBold.ttf")
 const ART = preload("res://art/cover.png")
+const PLAN = preload("res://world/atlas.webp")
 const WHITE := Color("faf5e9")
 const GREY := Color("b4c2c4")
 const INK := Color("0a1015")
@@ -45,17 +46,32 @@ var origin := Vector2.ZERO
 var cursor := Vector2.ZERO
 var rows := []
 var bg_gradient := GradientTexture2D.new()
+var lens := GradientTexture2D.new()
+var rush := 0.
 var g
 var center := Vector2(800, 450)
 
 
 func _ready():
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var grad := Gradient.new()
 	grad.offsets = PackedFloat32Array([0, .28, .62, 1.])
-	grad.colors = PackedColorArray([Color("020509a8"), Color("02050862"), Color("02050900"), Color("02050900")])
+	grad.colors = PackedColorArray(
+		[Color("020509a8"), Color("02050862"), Color("02050900"), Color("02050900")]
+	)
 	bg_gradient.gradient = grad
 	bg_gradient.width = 1024
 	bg_gradient.fill_to = Vector2(1., 0.)
+	# A soft radial falloff behind the instruments. Also used for hit feedback.
+	var radial := Gradient.new()
+	radial.offsets = PackedFloat32Array([0., .44, .78, 1.])
+	radial.colors = PackedColorArray([Color("ffffff00"), Color("ffffff00"), Color("ffffff5e"), Color.WHITE])
+	lens.gradient = radial
+	lens.fill = GradientTexture2D.FILL_RADIAL
+	lens.fill_from = Vector2(.5, .5)
+	lens.fill_to = Vector2(1., 1.)
+	lens.width = 512
+	lens.height = 512
 
 
 func reset():
@@ -67,6 +83,11 @@ func reset():
 
 func _process(dt):
 	clock += dt
+	var playing: bool = app.state == "play" and app.game != null
+	var sprint: bool = (
+		playing and (app.game.player.dash_time > 0 or (app.game.driving() and app.game.traffic.boosting))
+	)
+	rush = move_toward(rush, 1. if sprint else 0., dt * (10. if sprint else 3.))
 	focus = minf(1, focus + dt * 9)
 	queue_redraw()
 
@@ -229,12 +250,20 @@ func _draw():
 		return
 	if g == null or app.state == "loading":
 		var extent := Vector2(1600, 900) * maxf(size.x / 1600, size.y / 900)
-		draw_texture_rect(ART, Rect2(center - extent * .5, extent), false)
+		var drift := Vector2(5. * sin(clock * .21), 3. * cos(clock * .31))
+		draw_texture_rect(ART, Rect2(center - extent * .5 + drift, extent).grow(7.), false)
+		for i in 136:
+			var px := fposmod(78.71 * i + 24. * clock, size.x) - origin.x
+			var py := fposmod(193.4 * i + clock * (280. + 34. * (i % 8)), size.y) - origin.y
+			var delta := Vector2(1., 12. + i % 13)
+			line(Vector2(px, py), Vector2(px, py) + delta, Color(.69, .86, 1., .044 + (i % 4) * .019), 1.1)
 		draw_texture_rect(bg_gradient, Rect2(-origin, size), false)
 		for i in 52:
 			var x := fmod(i * 134.25 + clock * 12 + i * sin(.72 * clock + i), size.x) - origin.x
 			var y := size.y - fposmod(i * 72.62 + clock * (15 + i % 21), size.y) - origin.y
-			draw_circle(Vector2(x, y), .8 + .44 * (i % 4), Color(1, .35, .09, .55 + .43 * sin(clock * 2.3 + i)))
+			draw_circle(
+				Vector2(x, y), .8 + .44 * (i % 4), Color(1, .35, .09, .55 + .43 * sin(clock * 2.3 + i))
+			)
 	elif app.state != "map":
 		rect(-origin.x, -origin.y, size.x, size.y, Color("071017bf"))
 	if app.state == "map":
@@ -349,7 +378,16 @@ func title():
 		true
 	)
 	txt("© 2026 Blaine Bouvier", 110, 854, 18, GREY, false, 0, true)
-	txt("V " + str(ProjectSettings.get_setting("application/config/version")), 1490, 854, 17, GREY, false, 2, true)
+	txt(
+		"V " + str(ProjectSettings.get_setting("application/config/version")),
+		1490,
+		854,
+		17,
+		GREY,
+		false,
+		2,
+		true
+	)
 
 
 func icon(p: Vector2, i: int, c: Color):
@@ -417,15 +455,16 @@ func logo(offset: Vector2, factor: float):
 func hud():
 	var p = g.player
 	var cam := get_viewport().get_camera_3d()
+	var edges := Rect2(-origin, size)
+	draw_texture_rect(lens, edges, false, Color(.012, .026, .041, .48))
+	if rush > 0.:
+		for i in 60:
+			var ray := Vector2.from_angle(i * 2.4)
+			var age := fposmod(3.7 * clock + i * .753, 1.)
+			var a := center + ray * size * (.40 + .21 * age)
+			line(a, a + ray * size * .096, Color(.48, .88, 1., .15 * rush * sin(age * PI)), 1.7)
 	if p.hurt > 0:
-		var power: float = p.hurt
-		for i in 8:
-			draw_rect(
-				Rect2(-origin, size).grow(-i * 14),
-				Color(.98, .08, .015, power * .29 * (1. - i * .13)),
-				false,
-				28
-			)
+		draw_texture_rect(lens, edges, false, Color(1., .064, .018, p.hurt * .84))
 		var rel: Vector3 = cam.global_basis.inverse() * (p.direction_hit - cam.global_position)
 		var rad := atan2(rel.z, rel.x)
 		draw_arc(center, 86, rad - .36, rad + .36, 16, ORANGE, 6, true)
@@ -436,6 +475,8 @@ func hud():
 	slash(left, top, 228, 45, DUSK)
 	slash(left, top, 5, 45, ORANGE)
 	txt(g.district(), left + 24, top + 32, 28, WHITE, true)
+	for i in 3:
+		slash(left + 195 + i * 10, top + 13, 4, 19, Color(1., .38, .14, .28 + i * .27), 4)
 	if g.arena:
 		txt("WAVE  %02d" % g.wave, 800, top + 35, 39, WHITE, true, 1, true)
 		txt(
@@ -491,6 +532,9 @@ func hud():
 		txt("[M]   MAP", left + 20, top + 76, 18, WHITE, false, 0, true)
 	var status_y := bottom - 70
 	slash(left, status_y, 313, 73, DUSK)
+	slash(left + 10, status_y, 143, 2, Color("fff9e695"), 1.)
+	slash(left + 166, status_y, 156, 2, Color("62d9eaa8"), 1.)
+	slash(left + 154, status_y + 15, 2, 39, Color("425763"), 5.)
 	var tint := WHITE if p.hp > 25 else ORANGE
 	rect(left + 26, status_y + 26, 26, 8, tint)
 	rect(left + 35, status_y + 17, 8, 26, tint)
@@ -513,6 +557,12 @@ func hud():
 	if g.driving():
 		slash(right - 290, status_y - 24, 274, 97, DUSK, 16)
 		txt(g.traffic.active_model.to_upper(), right - 263, status_y + 2, 17, TEAL)
+		for i in 15:
+			var speed: float = g.traffic.speed_kmh / 180.
+			var lit := TEAL if i < 11 else ORANGE
+			slash(right - 149 + i * 9, status_y - 8, 6, 10, lit if speed * 15 > i else Color("41515c"), 2.)
+		if g.traffic.boosting:
+			txt("BOOST", right - 257, bottom - 33, 19, TEAL, true)
 		txt("%03d" % roundi(g.traffic.speed_kmh), right - 99, bottom - 15, 64, WHITE, true, 2)
 		txt("KM/H", right - 30, bottom - 20, 19, WHITE, false, 2)
 		slash(right - 273, bottom - 9, 241 * g.traffic.boost, 6, TEAL, 2)
@@ -520,6 +570,7 @@ func hud():
 	else:
 		var tint2: Color = p.hand.COLORS[p.mode]
 		slash(right - 265, status_y, 255, 73, DUSK)
+		slash(right - 255, status_y, 254, 2, Color(tint2, .69), .5)
 		txt(p.MODES[p.mode], right - 235, bottom - 25, 34, WHITE, true)
 		txt("∞" if p.mode == 0 else str(p.ammo[p.mode]), right - 34, bottom - 20, 51, tint2, true, 2)
 		for j in 3:
@@ -583,22 +634,41 @@ func marker(loc: Vector2, cam: Camera3D, color: Color, s: String, edge: bool):
 		txt(s, screen.x, screen.y + 7, 19, color, true, 1)
 
 
+func corners(box: Rect2, length: float, color: Color):
+	for v in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, -1), Vector2.ONE]:
+		var q: Vector2 = box.get_center() + box.size * .5 * v
+		draw_polyline([q - Vector2(length * v.x, 0.), q, q - Vector2(0., length * v.y)], color, 2.5, true)
+
+
 func radar(p: Vector2, r: float):
 	var view: Vector2 = g.position_2d()
 	var zoom := 1.25 if g.driving() else 1.74
 	var box := Rect2(p - Vector2.ONE * r, Vector2.ONE * r * 2)
+	draw_rect(box.grow(4.), Color("070e17b2"))
 	draw_rect(box, Color("08141dea"))
+	var island := Rect2(p - (view + Vector2.ONE * 220.) * zoom, Vector2.ONE * 440. * zoom)
+	var area := box.intersection(island)
+	if area.has_area():
+		var src := Rect2(
+			(area.position - island.position) / island.size * PLAN.get_size(),
+			area.size / island.size * PLAN.get_size()
+		)
+		draw_texture_rect_region(PLAN, area, src, Color(.82, .98, 1., .76))
 	for j in range(-180, 181, 60):
 		var q := p + (Vector2(j, j) - view) * zoom
 		if absf(q.x - p.x) < r - 5:
-			line(Vector2(q.x, p.y - r), Vector2(q.x, p.y + r), Color("63748298"), 11)
+			line(Vector2(q.x, p.y - r), Vector2(q.x, p.y + r), Color("98b5ba72"), 13)
 		if absf(q.y - p.y) < r - 5:
-			line(Vector2(p.x - r, q.y), Vector2(p.x + r, q.y), Color("63748298"), 11)
-	for item in g.level.footprints:
-		var part := Rect2(p + (item.position - view) * zoom, item.size * zoom).intersection(box)
-		if part.has_area():
-			draw_rect(part, Color("32444cda"))
-	draw_rect(box, Color("9dbfc1a6"), false, 2)
+			line(Vector2(p.x - r, q.y), Vector2(p.x + r, q.y), Color("98b5ba72"), 13)
+	draw_rect(box, Color("82a7b972"), false, 1.5)
+	corners(box, 17., Color("c2ebede0"))
+	for i in 2:
+		draw_arc(p, 40. + i * 39., 0, TAU, 52, Color("b2fbff42"), 1.3, true)
+	var yaw := -get_viewport().get_camera_3d().global_rotation.y
+	var cone := PackedVector2Array([p])
+	for i in 17:
+		cone.append(p + Vector2.UP.rotated(yaw + (i - 8) * .089) * 83.)
+	draw_colored_polygon(cone, Color("76e9ff42"))
 	for c in g.traffic.cars:
 		var pin: Vector2 = p + (Vector2(c.position.x, c.position.z) - view) * zoom
 		if box.has_point(pin) and not c.automatic:
@@ -626,6 +696,7 @@ func radar(p: Vector2, r: float):
 						if h != 0:
 							t = minf(t, (p[axis] + signf(h) * (r - 2) - a[axis]) / h)
 					b = a.lerp(b, clampf(t, 0., 1.))
+				line(a, b, INK, 5)
 				line(a, b, TEAL, 3)
 			if not box.has_point(b):
 				break
@@ -647,18 +718,47 @@ func map_screen():
 	rect(-origin.x, -origin.y, size.x, size.y, Color("050c12f2"))
 	const HALF := 220 * SCALE
 	var start := MAP_CENTER - Vector2.ONE * HALF
-	rect(start.x, start.y, 2 * HALF, 2 * HALF, Color("142731"))
+	var box := Rect2(start, Vector2.ONE * (2. * HALF))
+	draw_rect(box.grow(9), Color("08141a"))
+	draw_texture_rect(PLAN, box, false, Color(.88, .95, .99))
+	draw_rect(box.grow(9), Color("476671"), false, 1.)
+	corners(box.grow(9), 26., Color("a8e5ee"))
+	for tick in range(1, 22):
+		var length := 7 if tick % 5 == 0 else 3
+		for side in [0, 1]:
+			var d: float = side * 2 * HALF
+			rect(start.x + tick * 20 * SCALE, start.y + d - (length if side else 0), 1, length, WHITE)
+			rect(start.x + d - (length if side else 0), start.y + tick * 20 * SCALE, length, 1, WHITE)
 	for i in 4:
 		var a := start + Vector2(i % 2, floori(i / 2.)) * HALF
-		rect(a.x, a.y, HALF, HALF, [Color("1c343e"), Color("33282a"), Color("27283b"), Color("192e39")][i])
+		rect(
+			a.x,
+			a.y,
+			HALF,
+			HALF,
+			[Color("00567357"), Color("761c0c54"), Color("46267e5e"), Color("074b365b")][i]
+		)
 	for j in range(-180, 181, 60):
 		var q := MAP_CENTER + Vector2.ONE * j * SCALE
-		line(Vector2(q.x, start.y + 34), Vector2(q.x, start.y + 2 * HALF - 34), Color("51616b"), 14)
-		line(Vector2(start.x + 34, q.y), Vector2(start.x + 2 * HALF - 34, q.y), Color("51616b"), 14)
-	for item in g.level.footprints:
-		draw_rect(Rect2(MAP_CENTER + item.position * SCALE, item.size * SCALE), Color("0a161def"))
+		for axis in [Vector2.RIGHT, Vector2.DOWN]:
+			var a: Vector2 = q * axis + (start + Vector2.ONE * 34.) * (Vector2.ONE - axis)
+			var b: Vector2 = a + (Vector2.ONE - axis) * (2. * HALF - 68.)
+			line(a, b, Color("adc9d74c"), 17)
+			line(a, b, Color("e8f3ff68"), 1.)
+	for i in range(1, g.itinerary.size()):
+		var a: Vector2 = MAP_CENTER + g.itinerary[i - 1] * SCALE
+		var b: Vector2 = MAP_CENTER + g.itinerary[i] * SCALE
+		line(a, b, INK, 8)
+		line(a, b, TEAL, 4.5)
+		draw_circle(a.lerp(b, fposmod(clock * .63, 1.)), 3., WHITE)
+	for pad in g.level.get_tree().get_nodes_in_group("pad"):
+		var q := MAP_CENTER + Vector2(pad.global_position.x, pad.global_position.z) * SCALE
+		draw_polyline(
+			[q + Vector2(-3., 1.), q + Vector2(0., -2.), q + Vector2(3., 1.)], Color("73f3ffaa"), 1.6, true
+		)
 	for i in 4:
 		var a := MAP_CENTER + Vector2(-92 if i % 2 == 0 else 92, -90 if i < 2 else 90) * SCALE
+		slash(a.x - 75, a.y - 27., 144, 37, Color("03111acd"), 6)
 		txt(CITIES[i], a.x, a.y, 26, WHITE, true, 1, true)
 	for item in g.traffic.cars:
 		if not item.automatic:
@@ -666,30 +766,39 @@ func map_screen():
 			rect(q.x - 2, q.y - 4, 5, 9, GREY)
 	for i in 4:
 		var a: Vector2 = MAP_CENTER + g.JOB_POS[i] * SCALE
+		diamond(a, 24, INK)
 		diamond(a, 20, GOLD)
 		txt(str(i + 1), a.x, a.y + 9, 24, INK, true, 1)
 	for a in g.DEPOTS:
 		var q: Vector2 = MAP_CENTER + a * SCALE
+		draw_circle(q, 16, INK)
 		draw_circle(q, 13, TEAL)
 		txt("+", q.x, q.y + 8, 23, INK, true, 1)
 	for foe in get_tree().get_nodes_in_group("foe"):
 		draw_circle(MAP_CENTER + Vector2(foe.position.x, foe.position.z) * SCALE, 5, ORANGE)
 	var pin: Vector2 = MAP_CENTER + g.position_2d() * SCALE
-	for i in range(1, g.itinerary.size()):
-		line(MAP_CENTER + g.itinerary[i - 1] * SCALE, MAP_CENTER + g.itinerary[i] * SCALE, TEAL, 3)
 	for v in [g.waypoint, g.target]:
 		if v != Vector2.INF:
 			var q: Vector2 = MAP_CENTER + v * SCALE
-			diamond(q, 6, TEAL)
-			draw_arc(q, 21, 0, TAU, 38, TEAL, 3, true)
+			if v not in g.JOB_POS and v not in g.DEPOTS:
+				diamond(q, 6, TEAL)
+			draw_arc(q, 24, 0, TAU, 38, TEAL, 3, true)
 	player_pin(pin)
-	txt("N", MAP_CENTER.x, 82, 23, WHITE, true, 1)
+	txt("N", MAP_CENTER.x, 75, 23, WHITE, true, 1)
+	txt("0", start.x, 848, 15, GREY)
+	rect(start.x + 19, 839, 50. * SCALE, 3, Color("bbe2e8"))
+	txt("50 m", start.x + 110, 848, 15, GREY)
+	var jump := Vector2(start.x + 2. * HALF - 105, 841)
+	draw_polyline([jump + Vector2(-5., 2.), jump + Vector2(0., -3.), jump + Vector2(5., 2.)], TEAL, 2., true)
+	txt("Jump pad", jump.x + 18, 848, 17, GREY)
 	txt("CITY MAP", 990, 139, 74, WHITE, true)
 	txt("CONTRACTS", 993, 197, 21, GOLD)
+	rect(1141, 189, 325, 1, Color("8b6b405e"))
 	for i in 4:
 		var y := 220 + i * 82
 		if Rect2(990, y, 490, 77).has_point(cursor) or g.waypoint == g.JOB_POS[i]:
 			rect(981, y, 490, 77, Color("21333b"))
+			rect(981, y, 3, 77, TEAL)
 		diamond(Vector2(1014, y + 37), 17, GOLD)
 		txt(str(i + 1), 1014, y + 44, 21, INK, true, 1)
 		txt(g.JOB_NAMES[i], 1052, y + 31, 26, WHITE, true)

@@ -77,7 +77,7 @@ def runtime_files(platform):
 
 def package(platforms):
     sources = list(source_files())
-    docs = [f for f in sources if f.name in DOCS or f.suffix in {".txt", ".webp"}]
+    docs = [f for f in sources if f.name in DOCS or f.suffix == ".txt" or f.parts[0] == "docs"]
     for file in docs + ([LAUNCHER] if "Linux" in platforms else []):
         (BUILD / file).parent.mkdir(exist_ok=True, parents=True)
         shutil.copy(ROOT / file, BUILD / file)

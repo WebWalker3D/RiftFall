@@ -95,7 +95,12 @@ func save_data():
 func apply_prefs():
 	AudioServer.set_bus_volume_db(0, linear_to_db(prefs.volume * .01))
 	theme_track.volume_db = linear_to_db(prefs.music * .01) - 10
-	get_viewport().scaling_3d_scale = [.69, .87, 1.][prefs.quality]
+	var view := get_viewport()
+	view.scaling_3d_mode = (
+		Viewport.SCALING_3D_MODE_FSR if prefs.quality == 1 else Viewport.SCALING_3D_MODE_BILINEAR
+	)
+	view.fsr_sharpness = .55
+	view.scaling_3d_scale = [.69, .87, 1.][prefs.quality]
 	if game:
 		game.climate.apply(prefs.quality)
 	var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN

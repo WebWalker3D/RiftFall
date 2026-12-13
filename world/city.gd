@@ -42,6 +42,8 @@ const ADVERTS = [4, 5, 6, 7, 8, 9, 10, 14, 15]
 var _cube: BoxMesh
 var _grain: ImageTexture
 var _smoke: QuadMesh
+var _mist: Array[Vector4] = []
+var _mist_tint: Array[Color] = []
 var _roofs: Dictionary[Vector2i, Rect2] = {}
 var _insulators: Dictionary[Vector2i, Vector3] = {}
 var _rng := RandomNumberGenerator.new()
@@ -52,7 +54,7 @@ var _detail := false
 var _trim := RandomNumberGenerator.new()
 
 
-func build() -> void:
+func build(for_map := false) -> void:
 	_rng.seed = 55093
 	_trim.seed = 90312
 	var noise := FastNoiseLite.new()
@@ -63,6 +65,7 @@ func build() -> void:
 	img.generate_mipmaps()
 	_grain = ImageTexture.create_from_image(img)
 	var skin := _paint(preload("res://world/facade.gdshader"))
+	skin.set_shader_parameter("alloy", preload("res://art/cladding.png"))
 	skin.set_shader_parameter("signs", preload("res://world/signs.png"))
 	_cube = BoxMesh.new()
 	_cube.material = skin
@@ -88,6 +91,9 @@ func build() -> void:
 			_chunk(Vector3(x, 0, z), angle)
 			_block(district, absi(x) == 30 and absi(z) == 30, (ix + iz) % 3 == 0)
 			_finish()
+	if not for_map:
+		_mist_batch()
+		_viaducts()
 	_bridges()
 	_powerlines()
 	for i in 4:
@@ -111,7 +117,10 @@ func _plane(side: float, height: float, shader: Shader, splits := 0) -> void:
 	mesh.size = Vector2.ONE * side
 	mesh.subdivide_depth = splits
 	mesh.subdivide_width = splits
-	mesh.material = _paint(shader)
+	var material := _paint(shader)
+	if height == 0.:
+		material.set_shader_parameter("asphalt", preload("res://art/asphalt.png"))
+	mesh.material = material
 	var surface := MeshInstance3D.new()
 	surface.mesh = mesh
 	surface.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -131,7 +140,7 @@ func _chunk(origin: Vector3, yaw: float) -> void:
 	_batches = {false: [], true: []}
 
 
-func _finish() -> void:
+func _finish(parent: Node3D = self) -> void:
 	if _solids.get_child_count() == 0:
 		_solids.queue_free()
 	for near: bool in _batches:
@@ -153,7 +162,7 @@ func _finish() -> void:
 			batch.visibility_range_end = 103.
 			batch.visibility_range_end_margin = 8.
 			batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(batch)
+		parent.add_child(batch)
 	_batches.clear()
 
 
@@ -273,6 +282,7 @@ func _block(district: int, center: bool, market: bool) -> void:
 	_light(Vector3(0., 4.4, front + 2.), second, 9.5, 3.25)
 	_detail = true
 	_services(front, c.z, width, accent, second, district)
+	_galleries(front, c.z, width, depth, accent, district)
 	for side in [-1., 1.]:
 		for j in 6:
 			_box(Vector3(side * 8.8, 2.2 + j * .5, front + .345), Vector3(7.45, .075, .16), DARK)
@@ -304,10 +314,18 @@ func _services(front: float, cz: float, width: float, accent: Color, second: Col
 	# Freight door lintel, piston guards, control station and hand-height details
 	for s in [-1., 1.]:
 		_box(
-			Vector3(3.91 * s, 4.62, front + .46), Vector3(2.75, .47, .46), STEEL, PLATE, Vector3(0, 0, -.7 * s)
+			Vector3(3.91 * s, 4.62, front + .46),
+			Vector3(2.75, .47, .46),
+			STEEL,
+			PLATE,
+			Vector3(0, 0, -.7 * s)
 		)
 		_box(
-			Vector3(3.91 * s, 4.62, front + .72), Vector3(1.89, .13, .082), second, LED, Vector3(0, 0, -.7 * s)
+			Vector3(3.91 * s, 4.62, front + .72),
+			Vector3(1.89, .13, .082),
+			second,
+			LED,
+			Vector3(0, 0, -.7 * s)
 		)
 		_box(Vector3(2.51 * s, 5.18, front + .55), Vector3(2.85, .75, .6), STEEL, VENT)
 		_box(Vector3(.32 * s, 2.47, front + .34), Vector3(.23, 4.92, .14), STEEL)
@@ -319,7 +337,9 @@ func _services(front: float, cz: float, width: float, accent: Color, second: Col
 		_box(Vector3(5.45 * s, 1.28, front + 1.45), Vector3(.45, .26, .04), STEEL, VENT)
 		# Projecting awning, triangular brackets and overhead conduit
 		var x: float = width * .317 * s
-		_box(Vector3(x, 5.75, front + .92), Vector3(width * .242, .27, 1.62), STEEL, RIB, Vector3(.19, 0., 0.))
+		_box(
+			Vector3(x, 5.75, front + .92), Vector3(width * .242, .27, 1.62), STEEL, RIB, Vector3(.19, 0., 0.)
+		)
 		_box(Vector3(x, 5.49, front + 1.72), Vector3(width * .24, .13, .15), accent, LED)
 		_box(Vector3(x, 4.85, front + .396), Vector3(4.9, 1.22, .14), second, SIGN + _ad(_trim))
 		for t in [-1., 1.]:
@@ -402,7 +422,15 @@ func _lamp(p: Vector3, side: float, tint: Color) -> void:
 	_box(p + Vector3(3.11 * side, 7.77, 0.), Vector3(2.62, .14, .62), WHITE, LED)
 	_box(p + Vector3(0, 3.41, .2), Vector3(.121, 3.75, .08), tint, LED)
 	_box(p + Vector3(0, .89, 0), Vector3(.935, .34, .935), AMBER, STRIPE)
-	_light(p + Vector3(3. * side, 6.87, 0.), WHITE, 11., 2.35)
+	_light(p + Vector3(3. * side, 6.87, 0.), WHITE, 11., 4.15)
+	var lamp := _basis * (p + Vector3(3.1 * side, 3.83, 0.))
+	_mist.append(Vector4(lamp.x, lamp.y, lamp.z, 7.7))
+	_mist_tint.append(Color(.68, .85, 1., 1.))
+	var vent := _basis * (p + Vector3(-3.2 * side, 1.58, .6))
+	_mist.append(Vector4(vent.x, vent.y, vent.z, 3.15))
+	var mist := tint.lerp(WHITE, .28)
+	mist.a = 0.
+	_mist_tint.append(mist)
 	# Intersection signal housing with overhanging visors
 	var signal_pos := p + Vector3(side * .54, 4.46, .35)
 	_box(signal_pos, Vector3(1.12, .17, .22), STEEL)
@@ -477,9 +505,15 @@ func _cathedral(c: Vector3, h: float, tint: Color) -> void:
 		for j in 3:
 			var offset := h * (.29 + .051 * j)
 			var arm := Vector3(side * (2.5 + .84 * j), offset, 8.5)
-			_box(c + arm + Vector3.UP * 6., Vector3(.42, 8. + j, .84), STEEL, PLATE, Vector3(0, 0, side * .64))
 			_box(
-				c + arm + Vector3(0., 6., .46), Vector3(.13, 7.8 + j, .12), tint, LED, Vector3(0, 0, side * .64)
+				c + arm + Vector3.UP * 6., Vector3(.42, 8. + j, .84), STEEL, PLATE, Vector3(0, 0, side * .64)
+			)
+			_box(
+				c + arm + Vector3(0., 6., .46),
+				Vector3(.13, 7.8 + j, .12),
+				tint,
+				LED,
+				Vector3(0, 0, side * .64)
 			)
 		for j in 4:
 			var ledge := p + Vector3.UP * (.18 * h + j * .173 * h)
@@ -561,6 +595,10 @@ func _foundry(c: Vector3, h: float, tint: Color) -> void:
 			_wall(stack + Vector3.UP * height * .5, Vector3(4.45, height, 4.45), false)
 		_box(c + Vector3(8.7 * side, 13.43, 7.29), Vector3(1.6, 10.3, 1.15), STEEL)
 		_box(c + Vector3(8.7 * side, 13.43, 7.92), Vector3(.4, 8.7, .18), tint, LED)
+	# Each stack vents through a suspended rotor with stepped heat shields.
+	_box(c + Vector3(0., 20.5, 7.54), Vector3(8.7, 8.7, .38), FIRE, 6)
+	_box(c + Vector3(0., 20.5, 7.48), Vector3(6.52, 6.52, .38), FIRE, 6, Vector3(0., 0., PI / 4.))
+	_light(c + Vector3(0., 20.5, 9.12), FIRE, 10., 8.)
 	# Suspended reactor collar.
 	var origin := c + Vector3(0, 20.5, 7.4)
 	for j in 24:
@@ -705,3 +743,172 @@ func _horizon() -> void:
 		_box(p + Vector3.UP * h, Vector3(w * .68, h * .31, w * .71), BASALT, RIB)
 		_box(p + Vector3.UP * h * 1.14, Vector3(w * .7, .84, w * .72), FIRE if j % 2 else ICE, LED)
 		_mast(p + Vector3.UP * h * 1.15, h * .24)
+
+
+func _mist_batch() -> void:
+	var billboard := QuadMesh.new()
+	billboard.material = _paint(preload("res://world/haze.gdshader"))
+	var field := MultiMesh.new()
+	field.transform_format = MultiMesh.TRANSFORM_3D
+	field.use_custom_data = true
+	field.mesh = billboard
+	field.instance_count = _mist.size()
+	for i in _mist.size():
+		var v := _mist[i]
+		var shape := Vector3(5.8 if _mist_tint[i].a else 5.3, v.w, 1.)
+		field.set_instance_transform(i, Transform3D(Basis.from_scale(shape), Vector3(v.x, v.y, v.z)))
+		field.set_instance_custom_data(i, _mist_tint[i])
+	var batch := MultiMeshInstance3D.new()
+	batch.multimesh = field
+	batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(batch)
+
+
+# Human-scale access stairs, galleries and maintenance rails share the
+# street furniture batch, leaving the existing paths and jump pads clear.
+func _galleries(front: float, cz: float, width: float, depth: float, tint: Color, district: int) -> void:
+	for s in [-1., 1.]:
+		var corner := Vector3(s * (width * .5 - .72), 0., front)
+		for i in 3:
+			var foot := corner + Vector3(s * (.15 + i * .33), 3.71, .96)
+			_box(foot, Vector3(.18, 4.91, .27), DARK if i == 1 else STEEL)
+			_box(foot + Vector3(0., 2.42, .24), Vector3(.26, .36, .77), AMBER, STRIPE)
+		var edge: float = s * (width * .5 + .86)
+		var rail := Vector3(edge, 5.26, cz)
+		_box(rail, Vector3(1.95, .28, depth), STEEL, VENT)
+		_box(rail + Vector3(.96 * s, .96, 0.), Vector3(.09, .09, depth), IRON)
+		_box(rail + Vector3(.96 * s, .5, 0.), Vector3(.07, .07, depth), STEEL)
+		for j in 10:
+			var point := rail + Vector3(.9 * s, .53, (j / 9. - .5) * depth)
+			_box(point, Vector3(.092, .91, .094), IRON)
+			if j % 3 == 0:
+				_box(point + Vector3(0., -.82, 0.), Vector3(.26, .28, .64), tint, LED)
+				_box(
+					point + Vector3(-s * .71, -1.4, 0.),
+					Vector3(.28, 2.14, .22),
+					STEEL,
+					PLATE,
+					Vector3(0., 0., -.74 * s)
+				)
+		# Narrow illuminated reveal in the pavement ventilation grate.
+		var cover := Vector3(s * 16.75, .009, 19.4)
+		_box(cover, Vector3(2.85, .017, 1.28), DARK)
+		for k in 12:
+			_box(cover + Vector3(k * .23 - 1.27, .027, 0.), Vector3(.111, .044, 1.14), STEEL, PLATE)
+		_box(cover + Vector3(0., .027, .611), Vector3(2.86, .033, .056), tint, LED)
+		# Staggered flag signs suspended from the outer corners.
+		var arm := Vector3(s * (width * .5 + .23), 10.8, front - .13)
+		_box(arm, Vector3(.36, 7.27, .45), BASALT)
+		for level in [2.88, -2.66]:
+			_box(arm + Vector3(s * .86, level, .29), Vector3(2.04, .18, .26), STEEL)
+		var flag := arm + Vector3(1.41 * s, .11, .38)
+		_box(flag, Vector3(1.68, 5.97, .44), DARK)
+		for dir in [-1., 1.]:
+			var face := Vector3(0., 0. if dir > 0 else PI, PI * .5)
+			_box(
+				flag + Vector3(0., 0., dir * .244),
+				Vector3(5.65, 1.42, .07),
+				tint,
+				SIGN + ADVERTS[(district + (4 if s < 0 else 0)) % ADVERTS.size()],
+				face
+			)
+		if district == 0:
+			# Cathedral's tall tracery frames the nave in two nested lancets.
+			for k in 2:
+				var jamb := Vector3(s * (1.47 + k * .57), 18.42, cz + 8.38)
+				_box(jamb, Vector3(.25, 10.3, .38), STEEL)
+				_box(jamb + Vector3(-s * .19, 0., .21), Vector3(.079, 10.3, .08), tint, LED)
+				var arch := jamb + Vector3(-s * (.77 + k * .27), 6.53, .0)
+				_box(
+					arch,
+					Vector3(.26, 3.49 + .27 * k, .41),
+					STEEL,
+					PLATE,
+					Vector3(0., 0., s * (.49 + k * .09))
+				)
+
+
+# Elevated electric freight lines span the offshore channel and the northern
+# and southern avenues. The deck and supports are above the playable streets.
+func _viaducts() -> void:
+	for side in [-1., 1.]:
+		for offshore in [false, true]:
+			var y := 35. if not offshore else 46.
+			var z: float = (120. if not offshore else 253.) * side
+			_chunk(Vector3(0., y, z), PI if side > 0 else 0.)
+			var tint := ICE if side > 0 else AMBER
+			_box(Vector3.ZERO, Vector3(415., 1.62, 4.2), DARK, RIB)
+			for face in [-1., 1.]:
+				_box(Vector3(0., .81, 2.14 * face), Vector3(415., .26, .31), STEEL)
+				_box(Vector3(0., -.42, 2.18 * face), Vector3(415., .126, .19), tint, LED)
+			for bay in range(-3, 4):
+				var mid := Vector3(60. * bay, 0., 0.)
+				for s in [-1., 1.]:
+					var pier := mid + Vector3(28.6 * s, 0., 0.)
+					if offshore:
+						_box(pier + Vector3.DOWN * 28., Vector3(2.75, 57., 6.2), STEEL, RIB)
+					else:
+						# Hang the deck off the adjacent high-rise, keeping the road clear.
+						_box(pier + Vector3(0., -1., 0.), Vector3(3., 3.7, 63.), BASALT, RIB)
+					for k in 4:
+						var a := k * PI / 8.
+						var girder := (
+							mid + Vector3(s * (12. + 17. * sin(a + .196)), -14. + 12. * cos(a + .196), 0.)
+						)
+						_box(girder, Vector3(7.1, 1.45, 3.2), STEEL, PLATE, Vector3(0., 0., -a * s))
+						_box(
+							girder + Vector3(0., .51, 1.63),
+							Vector3(6.8, .15, .13),
+							tint,
+							LED,
+							Vector3(0., 0., -a * s)
+						)
+						var tall := -girder.y
+						_box(girder + Vector3.UP * tall * .5, Vector3(.57, tall, 2.71), BASALT)
+					_box(pier + Vector3.DOWN * 8., Vector3(2.39, 16., 3.73), STEEL, RIB)
+					_box(pier + Vector3(0., -8., 1.97), Vector3(.26, 14., .17), tint, LED)
+				_box(mid + Vector3(0., -1.31, 0.), Vector3(28., 1.32, 3.19), STEEL, VENT)
+				for k in range(-5, 6):
+					_box(mid + Vector3(k * 5., 1.1, 1.99), Vector3(.36, .47, .43), AMBER, LED)
+			_finish()
+
+			_train(y, z, tint, offshore)
+
+
+# Cab at each end. The same batched train reverses at the end of the line
+# and pauses with the session. One mesh instance moves the whole consist.
+func _train(deck: float, z: float, tint: Color, offshore: bool) -> void:
+	var train := Node3D.new()
+	add_child(train)
+	_chunk(Vector3.ZERO, 0.)
+	for car in range(-2, 3):
+		var c := Vector3(9.21 * car, 1.56, 0.)
+		_box(c, Vector3(8.94, 2.71, 3.), BASALT)
+		_box(c + Vector3.UP * 1.5, Vector3(8.49, .47, 2.72), STEEL, VENT)
+		_box(c + Vector3.DOWN * 1.4, Vector3(9.24, .31, 2.05), DARK)
+		_box(c + Vector3.DOWN * .71, Vector3(8.85, .14, 3.16), tint, LED)
+		for s in [-1., 1.]:
+			_box(c + Vector3(s * 2.82, -1.37, 0.), Vector3(1.44, .53, 2.62), DARK, VENT)
+			_box(c + Vector3(0., .51, 1.51 * s), Vector3(8.7, 1.1, .061), DARK, VENT)
+			for k in range(-3, 4):
+				var window := c + Vector3(k * 1.18, .51, 1.56 * s)
+				_box(
+					window,
+					Vector3(.91, .69, .07),
+					tint * .4 if (k + car) % 5 != 0 else STEEL,
+					LED if (k + car) % 5 != 0 else PLATE
+				)
+		if absi(car) == 2:
+			var nose := c + Vector3(sign(car) * 4.83, -.17, 0.)
+			_box(nose, Vector3(1.25, 2.53, 2.92), STEEL, PLATE, Vector3(0., 0., sign(car) * .33))
+			_box(nose + Vector3(sign(car) * .48, .0, 0.), Vector3(.38, .68, 2.76), DARK)
+			_box(nose + Vector3(sign(car) * .84, -.74, 0.), Vector3(.26, .22, 2.6), WHITE, LED)
+	_finish(train)
+	var direction := signf(z) * (-1. if offshore else 1.)
+	train.position = Vector3(direction * 182., deck + 1., z)
+	var shuttle := train.create_tween().set_loops()
+	shuttle.tween_property(train, "position:x", -direction * 182., 15.).set_trans(Tween.TRANS_SINE)
+	shuttle.tween_interval(1.45)
+	shuttle.tween_property(train, "position:x", direction * 182., 15.).set_trans(Tween.TRANS_SINE)
+	shuttle.tween_interval(1.45)
+	shuttle.custom_step((7.4 if not offshore else 14.7) + (6. if z > 0 else 0.))

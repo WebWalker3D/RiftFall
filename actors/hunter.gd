@@ -40,6 +40,7 @@ var _target: CharacterBody3D
 var _center: float
 var _body: Node3D
 var _face: Node3D
+var _jaw: Node3D
 var _limbs: Array[Node3D] = []
 var _ring: Node3D
 var _parts: Array[MeshInstance3D] = []
@@ -97,6 +98,7 @@ func setup(target: CharacterBody3D, archetype: int, scale_difficulty: float) -> 
 		HOUND:
 			_body = _attach(forge.part("wolf"), self, Vector3.UP)
 			_face = _attach(forge.part("skull"), _body, Vector3(0, 0.064, -0.731))
+			_jaw = _attach(forge.part("jaw"), _face, Vector3(0, -.176, -.083))
 			for s in [-1, 1]:
 				_limbs.append(_attach(forge.part("claw", 1), self, Vector3(s * 0.422, 1, -0.393)))
 				_limbs.append(_attach(forge.part("claw", -1), self, Vector3(s * 0.36, 1, 0.489)))
@@ -201,8 +203,7 @@ func _physics_process(delta: float) -> void:
 			elif kind == SENTINEL and _sight and range_xz < 21.0:
 				var orbit := direction.rotated(Vector3.UP, _turn * PI * 0.5)
 				drive = (
-					(orbit * 0.72 + direction * clampf((range_xz - 16.0) / 5.0, -1, 1)).limit_length()
-					* _move_speed
+					(orbit * 0.72 + direction * clampf((range_xz - 16.0) / 5.0, -1, 1)).limit_length() * _move_speed
 				)
 			elif range_xz > 1.5 or _detour_time > 0:
 				drive = _steer * _move_speed
@@ -343,6 +344,9 @@ func _animate(delta: float, moving: float, relative: Vector3) -> void:
 			_body.position.y = 1.0 + idle * 0.038 + absf(stride) * 0.11 - charge * 0.26
 			_body.rotation.x = 0.137 * stride + flash * 0.187
 			_face.rotation.x = tilt - stride * 0.146 - charge * 0.36
+			_face.rotation.z = -.074 * stride
+			var gape := .8 if _state == LUNGE else charge * .72
+			_jaw.rotation.x = lerpf(_jaw.rotation.x, -.13 - .08 * idle - gape, 1. - exp(-delta * 22.))
 			for i in 4:
 				var amount := stride if i == 1 or i == 2 else -stride
 				_limbs[i].rotation.x = 0.61 * amount - charge * 0.41
@@ -352,6 +356,9 @@ func _animate(delta: float, moving: float, relative: Vector3) -> void:
 			_ring.rotation.z += delta * (1.3 + charge * 9)
 			_limbs[0].rotation.z = idle * 0.172 + charge * 0.68
 			_limbs[1].rotation.z = -_limbs[0].rotation.z
+			_limbs[0].rotation.y = .24 * cos(_age * 3.48 + _phase) + .61 * charge
+			_limbs[1].rotation.y = -_limbs[0].rotation.y
+			_ring.scale = Vector3.ONE * (1. + .047 * idle + .22 * charge)
 		CHAMPION:
 			_body.position.y = 2.213 + idle * 0.034 + absf(stride) * 0.16
 			_body.rotation.y = 0.168 * stride

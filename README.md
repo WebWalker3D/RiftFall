@@ -11,6 +11,8 @@ Riftfall is an original first-person action game set on an industrial island und
 
 ## Screenshots
 
+These scenes were captured in Riftfall 0.2.0 on Ultra at 1600 × 900. The capture script stages the encounters and drives the car using the regular game controls.
+
 <table>
   <tr>
     <td width="50%">
@@ -46,7 +48,19 @@ Download the archive for your computer, extract the whole ZIP and open the game 
 
 The Windows executable is unsigned. The macOS app is ad hoc signed and has no Apple notarization. Either platform may display a warning on first launch. [Release notes and SHA-256 checksums](https://github.com/WebWalker3D/RiftFall/releases/latest) are available on GitHub.
 
-Use a keyboard and mouse. High graphics quality is the default. Try Low on integrated graphics, especially at larger resolutions. If your Linux archive manager removed the executable permission, run `chmod +x Riftfall.x86_64` in the extracted folder.
+Use a keyboard and mouse. If your Linux archive manager removed the executable permission, run `chmod +x Riftfall.x86_64` in the extracted folder.
+
+### Graphics
+
+Change **Graphics** under **Settings** from the title screen or pause menu. Changes apply immediately.
+
+| Preset | Rendering |
+| --- | --- |
+| Low | Reduced resolution with wet surfaces and neon lighting. Skips rain, dynamic sun shadows and ambient occlusion to reduce GPU load. |
+| High (default) | Sharpened upscaling, directional shadows, ambient occlusion, rain in Freemode and hot embers in the Crucible. |
+| Ultra | Native resolution, screen-space reflections, longer shadow range and denser rain. |
+
+Look above the northern and southern avenues for moving elevated trains. In Foundry, the reactor vanes turn behind the illuminated rings. The dashboard radar and city map show the same aerial view. Cyan chevrons on the full map mark jump pads.
 
 ### Run from source
 
@@ -82,7 +96,7 @@ Taking vehicles, firing in public, damaging traffic or hitting courier robots ra
 
 Survive increasingly large waves in a two-level arena. Use the cyan pads to reach the catwalks. Chain eliminations within 3.5 seconds to increase your multiplier, up to 5×. Every fifth consecutive elimination activates six seconds of Overdrive with 75% extra damage. A dash briefly blocks incoming damage. Watch for the flash as a hunter prepares to charge or release plasma.
 
-Green crosses restore health, orange bars restore shield, and purple bars supply energy. Defeated hunters can leave short-lived pickups. Persistent supply points regenerate. The Pulse is always available.
+Green crosses restore health, orange shield icons restore armor, and purple bars supply energy. Defeated hunters can leave short-lived pickups. Persistent supply points regenerate. The Pulse is always available.
 
 ### Controls
 
@@ -105,8 +119,9 @@ Cash, completed job count, best arena score and settings persist in `user://rift
 
 The release archive includes the editable project under `source/`. The initial session and menus live in `main.gd` and `ui/interface.gd`. The shared simulation is in `game.gd`. The directories `stage/`, `world/`, `actors/` and `traffic/` contain the player and arena, city, hunter logic and vehicles. Geometry is generated at runtime.
 
-* `./tools/test.sh` runs street and pad clearance, driving, 33 hunter scenarios, arena combat, simultaneous keyboard and mouse input, and Freemode integration tests. The tests use a temporary profile. Mission tests move the player between locations and shorten some timers.
-* `godot --audio-driver Dummy --fixed-fps 60 --script tools/capture.gd -- --verify` renders screenshots under `/tmp/rift-*.png` on a graphical desktop.
+* `./tools/test.sh` runs street and pad clearance, driving, 33 hunter scenarios, arena combat, simultaneous keyboard and mouse input, Freemode integration, graphics preset changes and effect cleanup. The tests use a temporary profile. Mission tests move the player between locations and shorten some timers.
+* `godot --audio-driver Dummy --fixed-fps 60 --script tools/capture.gd -- --verify` renders screenshots under `/tmp/rift-*.png` on a graphical desktop. Add `--resolution 1600x900` before `--script` and `--gallery` after `--verify` for the staged Ultra gallery.
+* `godot --audio-driver Dummy --fixed-fps 60 --script tools/atlas.gd -- --bake` regenerates the aerial map after city geometry changes. Run `godot --headless --import` afterward.
 * `./tools/package.sh all` exports all three platforms, a source ZIP and `SHA256SUMS` into `build/`. Use `windows`, `macos` or `linux` for a single target. With no argument the script builds Linux. It requires Bash, Python 3, Godot 4.6.2 and the matching official export templates. You can also select the Windows, macOS or Linux preset in Godot’s Export dialog.
 * The **Test desktop release** workflow launches both game modes without graphics on Windows, Apple Silicon, Intel Mac and Linux runners. Run it manually from GitHub Actions with the published version tag.
 * `./build/Riftfall.x86_64 -- --verify --smoke` runs a temporary startup check through the title, driving and arena scenes, then exits.

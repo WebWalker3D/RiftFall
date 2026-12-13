@@ -23,15 +23,23 @@ varying vec3 pos;
 
 void vertex() {
 	pos = (MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
-	VERTEX.y += .22*sin(pos.x*.53+pos.z*.38+TIME*1.62)+.15*cos(pos.z*.84+TIME);
+	float a = dot(pos.xz, vec2(.18,.114)) + TIME*1.37;
+	float b = dot(pos.xz, vec2(.063,-.167)) + TIME*.96;
+	VERTEX.y += .31*sin(a)+.26*cos(b)+.09*sin(1.61*a-b);
+	pos.y = VERTEX.y;
 }
 
 void fragment() {
-	vec2 coord = pos.xz*vec2(.022,.036);
+	vec2 coord = pos.xz*vec2(.018,.037);
 	float chop = texture(grain,coord + TIME*.023).r;
-	float wave = texture(grain,coord*2.-TIME*.014).r;
-	ALBEDO = vec3(.014,.052,.083);
-	METALLIC = .62;
-	ROUGHNESS = .19;
-	NORMAL_MAP = vec3(.5+(chop-.5)*.37,.5+(wave-.5)*.48,1.);
+	float wave = texture(grain,coord.yx*1.63-TIME*.014).r;
+	float wind = texture(grain,coord*vec2(4.,7.)+vec2(TIME*.064)).r;
+	float shore = max(abs(pos.x),abs(pos.z))-220.;
+	float surf = 1.-smoothstep(.0,10.,shore+4.*wave);
+	float foam = smoothstep(.62,.85,wind*.62+chop*.31+pos.y*.15+surf*.35);
+	vec3 deep = mix(vec3(.008,.026,.052),vec3(.019,.13,.15),chop*wave+.32*surf);
+	ALBEDO = mix(deep,vec3(.62,.75,.77),foam);
+	METALLIC = mix(.52,.1,foam);
+	ROUGHNESS = .135+.49*foam;
+	NORMAL_MAP = vec3(.5+(chop-.5)*.39,.5+(wave-.5)*.42+(wind-.5)*.13,1.);
 }

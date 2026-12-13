@@ -71,6 +71,8 @@ func _run() -> void:
 		quit(1)
 		return
 	_check(heat == 12 and not camera.current, "Missing heat or chase camera")
+	for wheel in traffic.current.wheels:
+		_check(wheel.basis.z.x * wheel.position.x > 0., "Wheel detail faces into chassis")
 	traffic.couriers[0].position = Vector3(4.45, 0, -24.5)
 	traffic.couriers[0].heading = Vector3.FORWARD
 	_key(KEY_W, true)
@@ -79,6 +81,8 @@ func _run() -> void:
 		await physics_frame
 	_check(traffic.speed_kmh > 150 and traffic.boost < .5, "Boost did not accelerate")
 	_check(heat == 20, "Courier impact failed")
+	for spray in traffic._sprays:
+		_check(spray.emitting, "Moving tires should spray water")
 	for i in 60:
 		await physics_frame
 	_check(damage > 0 and player.position.z > -69, "Wall impact failed")
@@ -89,10 +93,13 @@ func _run() -> void:
 	for i in 100:
 		await physics_frame
 	_check(player.position.x > 10 and player.rotation.y > 1, "Reverse steering failed")
+	_check(traffic.current.lights.y == 1., "Reverse lamps did not respond")
 	_key(KEY_S, false)
 	_key(KEY_D, false)
 	_check(traffic.toggle_vehicle() and not traffic.driving, "Could not exit")
 	_check(camera.current and player.visible, "Player visibility or camera not restored")
+	for spray in traffic._sprays:
+		_check(not spray.emitting, "Spray persisted after exiting")
 	_check(player.collision_mask == 9 and player.collision_layer == 2, "Collision state lost")
 	if failures == 0:
 		print("Driving checks passed.")

@@ -69,7 +69,7 @@ var drops := []
 var alert := ""
 var alert_time := 0.0
 var gate: MeshInstance3D
-var trails := []
+var effects := preload("res://stage/effects.gd").new()
 var trigger_car := false
 var trigger_job := false
 var pending_look := Vector2.ZERO
@@ -80,7 +80,7 @@ func start(controller, is_arena: bool):
 	app = controller
 	arena = is_arena
 	add_child(climate)
-	climate.build(app.prefs.quality)
+	climate.build(app.prefs.quality, arena)
 	level = preload("res://stage/arena.gd").new() if arena else preload("res://world/city.gd").new()
 	add_child(level)
 	level.build()
@@ -200,13 +200,6 @@ func _physics_process(dt):
 	trigger_job = false
 	trigger_car = false
 	update_drops(dt)
-	for i in range(trails.size() - 1, -1, -1):
-		var bolt: MeshInstance3D = trails[i]
-		bolt.scale.x *= pow(.59, dt * 60)
-		bolt.scale.y = bolt.scale.x
-		if bolt.scale.x < .04:
-			trails.remove_at(i)
-			bolt.queue_free()
 
 
 func run_wave():
@@ -477,31 +470,17 @@ func create_beacon(p: Vector2, color: Color):
 
 
 func add_drop(pos: Vector3, type: int, permanent: bool):
-	var root := Node3D.new()
+	var root := effects.pickup(type, TINT[type])
 	add_child(root)
 	root.position = pos + Vector3.UP * .88
-	var mat = light_material(TINT[type], 1.75)
-	for i in 2 if type == 0 else 3:
-		var inst := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		if type == 0:
-			box.size = Vector3(.54, .15, .16) if i == 0 else Vector3(.15, .56, .16)
-		else:
-			box.size = Vector3(.092, .43, .14)
-			inst.position.x = (i - 1) * .165
-			inst.rotation.z = -.27 if type == 1 else .35
-		box.material = mat
-		inst.mesh = box
-		root.add_child(inst)
-	var band := ring(.43, TINT[type])
-	band.reparent(root, false)
-	band.position.y = -.41
 	drops.append(
 		{"node": root, "type": type, "base": root.position.y, "timer": 0., "life": -1. if permanent else 17.}
 	)
 
 
 func update_drops(dt: float):
+	var camera := get_viewport().get_camera_3d()
+	var eye := camera.global_position if camera else player.global_position
 	for i in range(drops.size() - 1, -1, -1):
 		var d = drops[i]
 		var obj: Node3D = d.node
@@ -515,8 +494,14 @@ func update_drops(dt: float):
 		obj.visible = d.timer <= 0
 		if not obj.visible or player.position.distance_squared_to(obj.position) > 4500:
 			continue
-		obj.rotation.y += dt * 2.7
-		obj.position.y = d.base + sin(time * 2.4 + i) * .13
+		# Keep the icon legible while its light cage rotates at ground level.
+		var to_eye := eye - obj.global_position
+		obj.rotation.y = atan2(to_eye.x, to_eye.z)
+		var bob := sin(time * 2.4 + i) * .13
+		obj.position.y = d.base + bob
+		var pedestal: Node3D = obj.get_child(0)
+		pedestal.rotation.y = time * 1.48 + i - obj.rotation.y
+		pedestal.position.y = -.88 - bob
 		if player.position.distance_to(obj.position) > 2.25:
 			continue
 		match d.type:
@@ -537,18 +522,18 @@ func update_drops(dt: float):
 
 
 func trail(a: Vector3, b: Vector3, color: Color, type: int):
-	var bolt := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	var radius: float = [.017, .011, .072][type]
-	mesh.size = Vector3(radius, radius, b.distance_to(a))
-	mesh.material = light_material(color, 4)
-	bolt.mesh = mesh
-	bolt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if a.is_equal_approx(b):
+		return
+	var eye: Vector3 = player.camera.global_position
+	var bolt := effects.streak(a, b, eye, color, type)
 	add_child(bolt)
-	bolt.position = a.lerp(b, .5)
-	if (a - b).cross(Vector3.UP).length() > .001:
-		bolt.look_at(b)
-	trails.append(bolt)
+	var fade := bolt.create_tween()
+	var duration: float = [.16, .115, .26][type]
+	fade.tween_method(func(t: float): bolt.set_instance_shader_parameter("age", t), 0., 1., duration)
+	fade.tween_callback(bolt.queue_free)
+	# Only nearby surfaces get fragments. Open-sky casts end beyond this range.
+	if b.distance_squared_to(eye) < 64. * 64.:
+		add_child(effects.sparks(b, b.direction_to(a), color, type))
 
 
 # The grid is unobstructed between junctions. Project the endpoints onto

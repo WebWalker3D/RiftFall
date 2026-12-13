@@ -17,25 +17,23 @@
 // written by Blaine Bouvier are Copyright (c) 2026 Blaine Bouvier. All Rights Reserved.
 
 shader_type spatial;
+#include "res://actors/enamel.gdshaderinc"
 
 instance uniform float scorch = 0.0;
 instance uniform float surge = 0.0;
-varying vec3 local;
 
 void vertex() {
 	local = VERTEX;
+	planes = abs(NORMAL);
 }
 
 void fragment() {
-	// Fine cast-iron grain and occasional pale scratches across the paint.
-	vec3 p = fract(floor(local * 211.0) * vec3(0.1031,0.1030,0.0973));
-	p += dot(p, p.yzx + 33.33);
-	float grain = fract((p.x + p.y) * p.z);
-	float nick = step(0.993,grain) * 0.092;
-	ALBEDO = COLOR.rgb * (0.78 + 0.29 * grain) + vec3(nick);
-	ROUGHNESS = 0.34 + 0.16 * grain;
-	METALLIC = 0.47;
-	RIM = 0.32;
-	RIM_TINT = 0.42;
-	EMISSION = COLOR.rgb * (0.12 + COLOR.a * (2.9 + surge * 4.0)) + vec3(1.0,0.47,0.14) * scorch;
+	vec4 plate = enamel(COLOR.rgb, .9, UV.x, NORMAL, VERTEX);
+	float pulse = .16 * sin(3.2 * TIME + local.y * 6.);
+	ALBEDO = plate.rgb;
+	ROUGHNESS = plate.a;
+	METALLIC = mix(.48, .76, step(COLOR.r, COLOR.b));
+	RIM = .45;
+	RIM_TINT = .22;
+	EMISSION = COLOR.rgb * COLOR.a * (2.55 + pulse + surge * 5.) + vec3(1., .47, .14) * scorch;
 }
